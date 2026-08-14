@@ -9,6 +9,7 @@
  * `src/lib/modelAliasSeed.ts`.
  */
 import { getModelAliases } from "@/lib/db/models/aliases";
+import { DEFAULT_MODEL_ALIAS_SEED } from "@/lib/modelAliasSeed";
 
 let cachedAliases: Record<string, unknown> | null = null;
 let lastFetch = 0;
@@ -28,14 +29,19 @@ async function loadAliases(): Promise<Record<string, unknown>> {
  * Resolve a model alias to its target provider model ID.
  * If the alias maps to an array, returns the first element.
  * If no alias is found, returns the original model name unchanged.
+ *
+ * Distinct name (`resolveDefaultModelAlias`) on purpose: a `resolveModelAlias`
+ * already exists in `open-sse/services/modelDeprecation.ts` and a
+ * `resolveModelAliasFromMap` in `open-sse/services/model.ts` — sharing the
+ * short name would collide in call sites that import both modules.
  */
-export async function resolveModelAlias(
+export async function resolveDefaultModelAlias(
   model: string | null | undefined
 ): Promise<string | null | undefined> {
   if (!model) return model;
 
   const aliases = await loadAliases();
-  const target = aliases[model];
+  const target = aliases[model] ?? (DEFAULT_MODEL_ALIAS_SEED as Record<string, unknown>)[model];
 
   if (target === undefined) return model;
 
@@ -62,7 +68,7 @@ export async function resolveModelAliasOnBody(
   body: Record<string, unknown> | null | undefined
 ): Promise<void> {
   if (!body || typeof body !== "object") return;
-  body.model = await resolveModelAlias(body.model as string | null | undefined);
+  body.model = await resolveDefaultModelAlias(body.model as string | null | undefined);
 }
 
 /**
